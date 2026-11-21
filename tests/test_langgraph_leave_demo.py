@@ -65,6 +65,16 @@ class LangGraphLeaveDemoTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["heading"], "Annual leave allowance")
         self.client.call_tool.assert_not_called()
 
+    async def test_employee_annual_leave_wording_returns_cited_policy_without_mcp(self):
+        question = "How many days of annual leave do employees get?"
+        result = await self.graph.ainvoke({"question": question})
+
+        self.assertEqual(result["question"], question)
+        self.assertIn("18 paid working days", result["response"])
+        self.assertEqual(result["source"], "annual_leave_policy.txt")
+        self.assertEqual(result["heading"], "Annual leave allowance")
+        self.client.call_tool.assert_not_called()
+
     async def test_unsupported_policy_preserves_refusal_without_mcp(self):
         question = "Does the company reimburse commuting costs?"
         result = await self.graph.ainvoke({"question": question})

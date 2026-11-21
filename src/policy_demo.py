@@ -12,7 +12,8 @@ from langchain_text_splitters import MarkdownHeaderTextSplitter
 
 POLICY_DIR = Path(__file__).resolve().parents[1] / "data" / "hr_policies"
 SUPPORTED_QUESTIONS = (
-    (r"how many (?:days of )?(?:annual leave|vacation)(?: days)? (?:do i get|are provided)",
+    (r"how many (?:days of )?(?:annual leave|vacation)(?: days)? (?:do i get|are provided)"
+     r"|how many days of annual leave do employees get",
      "annual_leave_policy.txt", "Annual leave allowance"),
     (r"what (?:are (?:the )?(?:standard )?working hours|time do we work)",
      "attendance_policy.txt", "Standard working hours"),
