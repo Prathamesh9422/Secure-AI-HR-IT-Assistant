@@ -1,0 +1,7 @@
+# VPN help
+
+Fictional training example for Paper Lantern Labs, an imaginary company.
+
+## Connect to the VPN
+
+Check that your internet connection works, then open the company-approved VPN client on your work device. Choose the company profile, select Connect, and complete the normal sign-in and verification prompts. If the connection still fails, contact the fictional IT help desk.

@@ -1,0 +1,15 @@
+# Attendance Policy
+
+Fictional training example for Paper Lantern Labs, an imaginary company.
+
+## Standard working hours
+
+Standard working hours are 9:00 a.m. to 5:00 p.m. local time, Monday through Friday.
+
+## Reporting lateness
+
+If you expect to arrive late, notify your team lead before your scheduled start time and give an estimated arrival time.
+
+## Reporting an unplanned absence
+
+If you cannot work your scheduled shift, message your team lead before the shift begins. If that is impossible, contact them as soon as you can.

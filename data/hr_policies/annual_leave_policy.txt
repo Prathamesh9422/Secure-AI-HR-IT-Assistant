@@ -1,0 +1,15 @@
+# Annual Leave Policy
+
+Fictional training example for Paper Lantern Labs, an imaginary company.
+
+## Annual leave allowance
+
+Full-time employees receive 18 paid working days of annual leave per calendar year.
+
+## Requesting annual leave
+
+Submit your annual leave request to your manager at least five working days before the first day of leave.
+
+## Carrying over unused leave
+
+You may carry over up to four unused annual leave days into the next calendar year. Use those carried-over days by March 31.

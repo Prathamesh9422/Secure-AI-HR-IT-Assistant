@@ -1,0 +1,7 @@
+# Wi-Fi troubleshooting
+
+Fictional training example for Paper Lantern Labs, an imaginary company.
+
+## Troubleshoot Wi-Fi
+
+Check that Wi-Fi is on and airplane mode is off. Disconnect and reconnect to the approved office network. If the problem continues, restart your work device and contact the fictional IT help desk.
