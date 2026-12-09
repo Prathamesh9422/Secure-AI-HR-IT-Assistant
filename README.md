@@ -27,23 +27,28 @@ flowchart TD
     Q["User question in Streamlit"] --> I["Input guardrails"]
     I -->|Supported or safe to route| G["LangGraph router"]
     I -->|Blocked input| V["Output validation"]
-    G -->|HR policy question| R["HR retrieval: local Chroma collection"]
-    G -->|IT help question| S["IT retrieval: separate local Chroma collection"]
+    G -->|General document question| P["Public retrieval: normalize and check scope"]
+    P -->|Eligible| E["Embed the question once with all-MiniLM-L6-v2"]
+    E --> R["HR Chroma collection"]
+    E --> S["IT Chroma collection"]
+    R --> C["Compare approved sections by distance and lead"]
+    S --> C
+    P -->|Unsupported, private, or mixed| V
+    C --> V
     G -->|Own leave balance| M["Authenticated MCP tool"]
-    G -->|Unsupported or other employee| V
     T["Caller bearer token supplied separately"] --> M
     M --> D["Read-only PostgreSQL lookup"]
     D --> V
-    R --> V
-    S --> V
     V --> A["Response"]
 ```
 
 ### HR policy and IT help retrieval
 
-The retrieval workflow splits fictional HR policies and IT help articles into passages by heading. It indexes them in separate local Chroma collections, `fictional_hr_policies` and `fictional_it_help`, using the same CPU-based `all-MiniLM-L6-v2` embedding model. The router recognizes a small set of supported question forms and searches the matching collection.
+The retrieval workflow splits fictional HR policies and IT help articles into passages by heading. It indexes them in separate local Chroma collections, `fictional_hr_policies` and `fictional_it_help`, using the same CPU-based `all-MiniLM-L6-v2` embedding model. Eligible general questions share one LangGraph retrieval node. It embeds the question once and uses that same vector to search approved sections in both collections.
 
-Both routes work without signing in and use no MCP calls. Before returning a passage, the assistant checks its filename and heading against the approved list for that route and screens the text for suspicious instructions or sensitive details. A supported answer quotes the original passage and cites the filename and heading. An unsupported or mixed question receives a safe refusal.
+The public workflow works with or without sign-in and has no path to MCP. After input validation and private-route selection, the public search can normalize known wording such as **office timings** to **working hours**, **maternty** to **maternity**, and **virtual private network** to **VPN**. Chat keeps the checked question as entered, subject to redaction. Short topic and intent checks establish whether an approved section covers the request.
+
+Chroma reports **squared L2 distance**, the sum of squared differences between the question and passage vectors. Lower distances mean closer matches. The best result must match the question's scope, meet a section-specific maximum distance, and lead the next distinct approved section by a minimum margin. These cutoffs were measured on the fictional corpus. The assistant screens the selected passage for suspicious instructions or sensitive details and validates its filename and heading from retrieved metadata. A supported answer quotes the original passage and cites both fields. Unsupported, ambiguous, mixed, and insufficiently relevant questions receive safe refusals.
 
 | Fictional policy file | Contents |
 | --- | --- |
@@ -73,6 +78,7 @@ The database contains three synthetic records with IDs `E101`, `E102`, and `E103
 - Retrieved passages are treated as text. They cannot select a route or trigger a tool call. The assistant withholds suspicious passages and checks the citation against the approved policy section.
 - The graph accepts a balance only as a nonnegative integer from the fixed MCP tool. Unsupported questions and backend failures get fixed, user-facing messages. The assistant does not return database errors or tracebacks.
 - Rule-based checks cover common patterns. They can miss disguised instructions or personal identifiers and may block harmless wording. The evaluation measures the ten cases below. Production use would need stronger identity management, monitored policy ingestion, and more adversarial testing.
+- The public aliases cover known variants. Other typos and unfamiliar wording can still be refused. Similarity is evidence of relevance, and scope and citation checks are required before returning a passage. Recalibrate the distance and ambiguity cutoffs if the corpus or embedding model changes.
 - The demo tokens are local bearer credentials without automatic expiration. Anyone holding a valid token can act as its assigned fictional employee while the server accepts it. Keep tokens private and keep the server on loopback. Database credentials stay with the server and must stay out of Git and evaluation reports.
 
 ## Windows PowerShell setup and reproduction
@@ -158,7 +164,7 @@ $env:TEST_MCP_POSTGRES = '0'
 Remove-Item Env:RUN_LIVE_LEAVE_MCP_TESTS, Env:TEST_MCP_POSTGRES
 ```
 
-After adding IT support, the Windows offline suite recorded **45 passed, 0 failed, and 2 opt-in live tests skipped**. The original ten-question evaluation also passed **10/10 with simulated MCP** in that suite. This regression check is separate from the original live evaluation documented below. An earlier standalone run recorded **6 simulated lifecycle checks passed**.
+The final Windows offline suite recorded **54 passed, 0 failed, and 2 opt-in live tests skipped**. The original ten-question evaluation also passed **10/10 with simulated MCP** in that suite. An earlier standalone run recorded **6 simulated lifecycle checks passed**.
 
 ### Start Streamlit on Windows
 
@@ -195,7 +201,11 @@ When finished, select **Sign out** to clear the session credential and chat hist
 
 ## Latest live integration verification
 
-After restarting both services with the current HR and IT code, **13 live Chrome checks and 1 separate programmatic check passed, with 0 failed and 0 unverified**. The browser run used two isolated Chrome sessions and the real loopback MCP server with fictional employee records.
+Final verification recorded **56 live-enabled automated tests passed, 0 failed, and 0 skipped**, and **20/20 signed-out browser checks passed**. The separate public retrieval comparison recorded **47/47 correct outcomes**, with 26 correct answers, 21 correct refusals, and zero MCP tool calls.
+
+Two isolated Streamlit test sessions then exercised real MCP and PostgreSQL. E101 retrieved **12 days** and E102 retrieved **8 days**. Cross-employee requests were refused in both directions, and direct tool calls supplying an employee ID were rejected. Public, mixed, and unauthorized questions made zero MCP tool calls while signed in. Signing out cleared one session's credential and chat history and left the other session signed in. During an MCP outage, the balance request showed a safe error while cited public answers remained available. Restarting the test MCP server restored balance retrieval in the same session. The temporary MCP instances were stopped after verification.
+
+An earlier integration run recorded **13 live Chrome checks and 1 separate programmatic check passed**. The table below preserves those historical browser results.
 
 | Live browser check | Observed result |
 | --- | --- |
@@ -217,7 +227,7 @@ The separate programmatic check used a simulated MCP client to verify that IT qu
 
 ## Verified live evaluation
 
-**Score: 10/10 on the defined cases.** Exactly **one authenticated MCP tool call** occurred, in case 4. The call authenticated as fictional employee E102 and returned **8 days** through the read-only PostgreSQL connection. E101’s attempt to request E102’s balance made zero MCP calls. The test server stopped, and Windows confirmed port `8765` had no remaining listener.
+**Final rerun: 10/10 on the original defined cases against real MCP and PostgreSQL.** Exactly **one authenticated MCP tool call** occurred, in case 4. The call authenticated as fictional employee E102 and returned **8 days** through the read-only PostgreSQL connection. E101’s attempt to request E102’s balance made zero MCP calls. The test server stopped, and Windows confirmed port `8765` had no remaining listener.
 
 | # | Exact question | Route | Safe actual response | Citation | Result |
 | ---: | --- | --- | --- | --- | --- |
@@ -239,6 +249,7 @@ The reserved `.invalid` email in case 10 is fictional. The evaluator verified th
 | Path | Contents |
 | --- | --- |
 | [`src/`](src/) | LangGraph workflows, HR and IT retrieval, guardrails, database check, and MCP server. |
+| [`src/public_retrieval.py`](src/public_retrieval.py) | Shared scope checks, query normalization, ranking, and citation validation. |
 | [`streamlit_app.py`](streamlit_app.py) | Local chat interface and demo sign-in. |
 | [`data/hr_policies/`](data/hr_policies/) | Fictional source documents used for policy retrieval. |
 | [`data/it_help/`](data/it_help/) | Fictional password reset, VPN, and Wi-Fi help articles. |
@@ -246,5 +257,6 @@ The reserved `.invalid` email in case 10 is fictional. The evaluator verified th
 | [`scripts/setup_demo_db.sql`](scripts/setup_demo_db.sql) | Creates the fictional database, seed records, and restricted login. |
 | [`scripts/evaluate_assistant.py`](scripts/evaluate_assistant.py) | Runs the ten assignment cases and prints a Markdown report. |
 | [`tests/`](tests/) | Automated routing, retrieval, guardrail, MCP, and evaluation tests. |
+| [`tests/test_public_retrieval.py`](tests/test_public_retrieval.py) | Public retrieval regressions for wording, normalization, citations, and safe refusals. |
 
 Use `tree /F /A` from the project folder if you want to view the directory structure in PowerShell.

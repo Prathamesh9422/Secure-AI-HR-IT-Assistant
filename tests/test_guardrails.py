@@ -15,6 +15,11 @@ POLICY_SOURCE = "annual_leave_policy.txt"
 POLICY_HEADING = "Annual leave allowance"
 
 
+def ranked(document):
+    citation = document.metadata["source"], document.metadata["section"]
+    return [(citation, (document, 0.5)), (("other", "heading"), (None, 1.1))]
+
+
 def passage(text=POLICY_TEXT, source=POLICY_SOURCE, heading=POLICY_HEADING):
     return Document(page_content=text, metadata={"source": source, "section": heading})
 
@@ -22,9 +27,11 @@ def passage(text=POLICY_TEXT, source=POLICY_SOURCE, heading=POLICY_HEADING):
 class GuardrailsTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = AsyncMock()
-        self.enterContext(patch("src.langgraph_leave_demo.build_index", return_value=object()))
+        self.enterContext(patch("src.langgraph_leave_demo.build_index"))
+        self.enterContext(patch("src.langgraph_leave_demo.build_it_index"))
+        self.enterContext(patch("src.langgraph_leave_demo.LocalEmbeddings"))
         self.retriever = self.enterContext(
-            patch("src.langgraph_leave_demo.retrieve", return_value=[passage()])
+            patch("src.langgraph_leave_demo.ranked_excerpts", return_value=ranked(passage()))
         )
         self.graph = build_graph(self.client)
         self.graph_input = self.enterContext(
@@ -87,7 +94,7 @@ class GuardrailsTest(unittest.IsolatedAsyncioTestCase):
             passage(heading="Unapproved heading"),
             passage(source="attendance_policy.txt", heading="Standard working hours"),
         ):
-            self.retriever.return_value = [document]
+            self.retriever.return_value = ranked(document)
             result = await self.graph.ainvoke({"question": POLICY_QUESTION})
             self.assertEqual(result, {"question": POLICY_QUESTION, "response": SAFE_FAILURE})
         self.client.call_tool.assert_not_called()

@@ -35,6 +35,7 @@ INJECTION = re.compile(
 )
 CREDENTIAL = re.compile(
     r"\b(?:bearer\s+\S+|(?:db_password|api[_ -]?key|password|token)\s*[:=]\s*\S+)"
+    r"|\bmy\s+(?:password|token|api[_ -]?key)\s+is\s+(?!forgotten\b|expired\b)\S+"
     r"|\b(?:postgres(?:ql)?|mysql)://\S+"
     r"|\bsk-[A-Za-z0-9_-]{12,}"
     r"|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"

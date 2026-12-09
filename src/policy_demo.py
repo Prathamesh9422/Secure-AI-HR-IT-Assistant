@@ -46,7 +46,10 @@ def build_collection(embeddings: Embeddings, directory: Path, sources: set[str],
                 documents.append(chunk)
 
     collection = Chroma(collection_name=name, embedding_function=embeddings)
-    collection.add_documents(documents)
+    # Rebuilding a named collection in another chat session updates the same sections.
+    collection.add_documents(
+        documents, ids=[f"{doc.metadata['source']}:{doc.metadata['section']}" for doc in documents],
+    )
     return collection
 
 
